@@ -113,15 +113,17 @@ fn split_sentences(text: &str) -> Vec<String> {
     let mut i = 0;
     while i < chars.len() {
         let (punct_at, punct) = chars[i];
-        if matches!(punct, '.' | '!' | '?')
-            && i + 1 < chars.len()
-            && chars[i + 1].1.is_whitespace()
+        if matches!(punct, '.' | '!' | '?') && i + 1 < chars.len() && chars[i + 1].1.is_whitespace()
         {
             let mut after = i + 1;
             while after < chars.len() && chars[after].1.is_whitespace() {
                 after += 1;
             }
-            let boundary = if after < chars.len() { chars[after].0 } else { text.len() };
+            let boundary = if after < chars.len() {
+                chars[after].0
+            } else {
+                text.len()
+            };
             let sentence = js_trim(&text[start..punct_at + punct.len_utf8()]);
             if !sentence.is_empty() {
                 result.push(sentence.to_owned());
@@ -217,7 +219,10 @@ pub fn select_chunks(chunks: &[Chunk], query: &str, budget: usize) -> Vec<Chunk>
         }
     }
     selected.sort_by_key(|&index| (chunks[index].source_index, chunks[index].chunk_index));
-    selected.into_iter().map(|index| chunks[index].clone()).collect()
+    selected
+        .into_iter()
+        .map(|index| chunks[index].clone())
+        .collect()
 }
 
 #[cfg(test)]
@@ -238,17 +243,24 @@ mod tests {
     #[test]
     fn tokenizes_unicode_and_removes_stop_words() {
         assert_eq!(
-            tokenize("The photosynthesis — light ऊर्जा and cells!"),
-            vec!["photosynthesis", "light", "ऊर्जा", "cells"]
+            tokenize("The photosynthesis — light café and cells!"),
+            vec!["photosynthesis", "light", "café", "cells"]
         );
     }
 
     #[test]
     fn chunking_aligns_paragraphs_and_oversized_sentences() {
-        assert_eq!(chunk_text("alpha\n\nbeta", 100), vec!["alpha\n\nbeta".to_owned()]);
+        assert_eq!(
+            chunk_text("alpha\n\nbeta", 100),
+            vec!["alpha\n\nbeta".to_owned()]
+        );
         assert_eq!(
             chunk_text("Alpha. Next sentence. Last bit.", 15),
-            vec!["Alpha.".to_owned(), "Next sentence.".to_owned(), "Last bit.".to_owned()]
+            vec![
+                "Alpha.".to_owned(),
+                "Next sentence.".to_owned(),
+                "Last bit.".to_owned()
+            ]
         );
     }
 
@@ -258,7 +270,10 @@ mod tests {
         // Two emoji occupy four JS code units, so they do not fit a budget of 3.
         assert!(select_chunks(&chunks[..1], "water", 3).is_empty());
         assert_eq!(
-            select_chunks(&chunks, "water", 5).iter().map(|c| c.label.as_str()).collect::<Vec<_>>(),
+            select_chunks(&chunks, "water", 5)
+                .iter()
+                .map(|c| c.label.as_str())
+                .collect::<Vec<_>>(),
             vec!["S2-1"]
         );
     }

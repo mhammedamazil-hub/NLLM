@@ -13,8 +13,9 @@ cargo clippy --manifest-path rust/marginalia-core/Cargo.toml --all-targets -- -D
 ```
 
 The `Rust migration checks` GitHub Actions workflow runs those commands and
-regression-checks both existing web packages. This sandbox has no local Rust
-toolchain, so CI is the Rust compiler/test runner for this slice.
+regression-checks both web packages. Rust 1.99.0 components were fetched into a
+temporary directory for local compile/test/lint in this run; no toolchain
+binaries are committed or installed system-wide.
 
 ## Status and boundary
 
