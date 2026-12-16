@@ -1,0 +1,10 @@
+[package]
+name = "marginalia-core"
+version = "0.1.0"
+edition = "2024"
+description = "Rust migration of Marginalia's text chunking and grounded retrieval core"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]

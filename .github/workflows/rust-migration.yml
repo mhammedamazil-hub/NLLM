@@ -1,0 +1,66 @@
+name: Rust migration checks
+
+on:
+  push:
+    branches:
+      - arena/0c5e2e08-nllm
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    name: Rust core tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format check
+        run: cargo fmt --manifest-path rust/marginalia-core/Cargo.toml -- --check
+      - name: Test
+        run: cargo test --manifest-path rust/marginalia-core/Cargo.toml --all-targets
+      - name: Lint
+        run: cargo clippy --manifest-path rust/marginalia-core/Cargo.toml --all-targets -- -D warnings
+
+  notebook-studio:
+    name: Existing Vite app regression checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  marginalia-web:
+    name: Imported study app checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npx tsx --test tests/*.test.ts
+      - name: Production build
+        run: npm run build
