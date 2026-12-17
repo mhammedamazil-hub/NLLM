@@ -61,7 +61,20 @@ jobs:
       - name: Format native Rust source
         run: cargo fmt --manifest-path apps/native/Cargo.toml -- --check
       - name: Compile native shell and Slint UI
-        run: cargo check --manifest-path apps/native/Cargo.toml
+        run: |
+          set +e
+          cargo check --manifest-path apps/native/Cargo.toml 2>&1 | tee /tmp/native-build.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            echo '### Native build diagnostics' >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/native-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E '^error|^  -->|^ -->|^   -->|^note:' /tmp/native-build.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit "$result"
 
   marginalia-web:
     name: Legacy browser reference regression checks
