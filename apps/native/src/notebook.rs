@@ -13,10 +13,39 @@ pub struct Source {
     pub text: String,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct Note {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct NotebookRecord {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub sources: Vec<Source>,
+    #[serde(default)]
+    pub notes: Vec<Note>,
+}
+
+#[derive(Debug, Serialize)]
 struct NotebookFile {
     version: u32,
+    active_notebook_id: String,
+    notebooks: Vec<NotebookRecord>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StoredFile {
+    version: u32,
+    #[serde(default)]
     sources: Vec<Source>,
+    #[serde(default)]
+    notebooks: Vec<NotebookRecord>,
+    #[serde(default)]
+    active_notebook_id: Option<String>,
 }
 
 #[derive(Debug)]
@@ -35,25 +64,133 @@ impl Notebook {
         let data = if path.exists() {
             let bytes =
                 fs::read(&path).map_err(|error| format!("Could not read notebook: {error}"))?;
-            serde_json::from_slice(&bytes)
-                .map_err(|error| format!("Notebook file is invalid JSON: {error}"))?
+            let stored: StoredFile = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("Notebook file is invalid JSON: {error}"))?;
+            match stored.version {
+                1 => {
+                    let record = NotebookRecord {
+                        id: unique_id()?,
+                        name: "Research notebook".into(),
+                        sources: stored.sources,
+                        notes: Vec::new(),
+                    };
+                    NotebookFile {
+                        version: 2,
+                        active_notebook_id: record.id.clone(),
+                        notebooks: vec![record],
+                    }
+                }
+                2 if !stored.notebooks.is_empty() => {
+                    let active_notebook_id = stored
+                        .active_notebook_id
+                        .filter(|id| stored.notebooks.iter().any(|book| &book.id == id))
+                        .unwrap_or_else(|| stored.notebooks[0].id.clone());
+                    NotebookFile {
+                        version: 2,
+                        active_notebook_id,
+                        notebooks: stored.notebooks,
+                    }
+                }
+                version => {
+                    return Err(format!(
+                        "Unsupported or empty notebook format version {version}."
+                    ));
+                }
+            }
         } else {
-            NotebookFile {
-                version: 1,
+            let record = NotebookRecord {
+                id: unique_id()?,
+                name: "Research notebook".into(),
                 sources: Vec::new(),
+                notes: Vec::new(),
+            };
+            NotebookFile {
+                version: 2,
+                active_notebook_id: record.id.clone(),
+                notebooks: vec![record],
             }
         };
-        if data.version != 1 {
-            return Err(format!(
-                "Unsupported notebook format version {}.",
-                data.version
-            ));
-        }
         Ok(Self { path, data })
     }
 
+    pub fn notebook_count(&self) -> usize {
+        self.data.notebooks.len()
+    }
+
+    pub fn active_notebook(&self) -> &NotebookRecord {
+        self.data
+            .notebooks
+            .iter()
+            .find(|book| book.id == self.data.active_notebook_id)
+            .unwrap_or(&self.data.notebooks[0])
+    }
+
+    pub fn notebook_names(&self) -> String {
+        self.data
+            .notebooks
+            .iter()
+            .enumerate()
+            .map(|(i, book)| format!("{}. {}", i + 1, book.name))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     pub fn sources(&self) -> &[Source] {
-        &self.data.sources
+        &self.active_notebook().sources
+    }
+
+    pub fn notes(&self) -> &[Note] {
+        &self.active_notebook().notes
+    }
+
+    pub fn create_notebook(&mut self, name: &str) -> Result<(), String> {
+        let name = marginalia_core::normalize_text(name);
+        if name.is_empty() {
+            return Err("Give the new notebook a name first.".into());
+        }
+        let id = unique_id()?;
+        self.data.notebooks.push(NotebookRecord {
+            id: id.clone(),
+            name,
+            sources: Vec::new(),
+            notes: Vec::new(),
+        });
+        self.data.active_notebook_id = id;
+        self.save()
+    }
+
+    pub fn next_notebook(&mut self) -> Result<(), String> {
+        if self.data.notebooks.len() < 2 {
+            return Err("Create another notebook before switching.".into());
+        }
+        let index = self
+            .data
+            .notebooks
+            .iter()
+            .position(|book| book.id == self.data.active_notebook_id)
+            .unwrap_or(0);
+        self.data.active_notebook_id = self.data.notebooks[(index + 1) % self.data.notebooks.len()]
+            .id
+            .clone();
+        self.save()
+    }
+
+    pub fn delete_active_notebook(&mut self) -> Result<(), String> {
+        if self.data.notebooks.len() < 2 {
+            return Err("The last notebook cannot be deleted.".into());
+        }
+        let index = self
+            .data
+            .notebooks
+            .iter()
+            .position(|book| book.id == self.data.active_notebook_id)
+            .unwrap_or(0);
+        self.data.notebooks.remove(index);
+        self.data.active_notebook_id = self.data.notebooks
+            [index.min(self.data.notebooks.len() - 1)]
+        .id
+        .clone();
+        self.save()
     }
 
     pub fn add_source(&mut self, name: &str, text: &str) -> Result<(), String> {
@@ -65,16 +202,40 @@ impl Notebook {
         if text.is_empty() {
             return Err("Paste some source text before saving.".into());
         }
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| "System clock is before the Unix epoch.".to_owned())?;
-        let id = format!("{}-{}", now.as_secs(), now.subsec_nanos());
-        self.data.sources.push(Source { id, name, text });
+        let source = Source {
+            id: unique_id()?,
+            name,
+            text,
+        };
+        self.active_notebook_mut().sources.push(source);
         self.save()
     }
 
-    pub fn clear(&mut self) -> Result<(), String> {
-        self.data.sources.clear();
+    pub fn remove_source(&mut self, id: &str) -> Result<(), String> {
+        let sources = &mut self.active_notebook_mut().sources;
+        let Some(index) = sources.iter().position(|source| source.id == id) else {
+            return Err("That source is no longer in this notebook.".into());
+        };
+        sources.remove(index);
+        self.save()
+    }
+
+    pub fn add_note(&mut self, title: &str, text: &str) -> Result<(), String> {
+        let title = marginalia_core::normalize_text(title);
+        let text = marginalia_core::normalize_text(text);
+        if title.is_empty() || text.is_empty() {
+            return Err("A note needs both a title and some text.".into());
+        }
+        self.active_notebook_mut().notes.push(Note {
+            id: unique_id()?,
+            title,
+            text,
+        });
+        self.save()
+    }
+
+    pub fn clear_sources(&mut self) -> Result<(), String> {
+        self.active_notebook_mut().sources.clear();
         self.save()
     }
 
@@ -83,12 +244,12 @@ impl Notebook {
         if question.is_empty() {
             return Err("Type a question first.".into());
         }
-        if self.data.sources.is_empty() {
+        if self.sources().is_empty() {
             return Err("Add a source before asking a question.".into());
         }
 
         let mut chunks = Vec::new();
-        for (source_index, source) in self.data.sources.iter().enumerate() {
+        for (source_index, source) in self.sources().iter().enumerate() {
             for (chunk_index, text) in marginalia_core::chunk_text(&source.text, 1_200)
                 .into_iter()
                 .enumerate()
@@ -135,6 +296,16 @@ impl Notebook {
         Ok(response.trim_end().to_owned())
     }
 
+    fn active_notebook_mut(&mut self) -> &mut NotebookRecord {
+        let index = self
+            .data
+            .notebooks
+            .iter()
+            .position(|book| book.id == self.data.active_notebook_id)
+            .unwrap_or(0);
+        &mut self.data.notebooks[index]
+    }
+
     fn save(&self) -> Result<(), String> {
         let parent = self
             .path
@@ -160,6 +331,13 @@ impl Notebook {
             .map_err(|error| format!("Could not replace notebook file: {error}"))?;
         Ok(())
     }
+}
+
+fn unique_id() -> Result<String, String> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| "System clock is before the Unix epoch.".to_owned())?;
+    Ok(format!("{}-{}", now.as_secs(), now.subsec_nanos()))
 }
 
 fn default_path() -> Result<PathBuf, String> {
@@ -221,6 +399,58 @@ mod tests {
         let reopened = Notebook::open_at(&path).unwrap();
         assert_eq!(reopened.sources().len(), 1);
         assert_eq!(reopened.sources()[0].name, "Field notes");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn notebooks_are_independent_and_survive_reopen() {
+        let path = temp_file();
+        let mut library = Notebook::open_at(&path).unwrap();
+        library
+            .add_source("Old notes", "Kestrels hunt over grassland.")
+            .unwrap();
+        library.create_notebook("Biology").unwrap();
+        library
+            .add_source("New notes", "Owls hunt at night.")
+            .unwrap();
+        assert_eq!(library.notebook_count(), 2);
+        assert_eq!(library.sources()[0].name, "New notes");
+        library.next_notebook().unwrap();
+        assert_eq!(library.sources()[0].name, "Old notes");
+        drop(library);
+        let reopened = Notebook::open_at(&path).unwrap();
+        assert_eq!(reopened.notebook_count(), 2);
+        assert_eq!(reopened.active_notebook().name, "Old notes");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn migrates_the_previous_single_notebook_format() {
+        let path = temp_file();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            r#"{"version":1,"sources":[{"id":"old-1","name":"Imported","text":"The old source remains."}]}"#,
+        )
+        .unwrap();
+        let mut library = Notebook::open_at(&path).unwrap();
+        assert_eq!(library.active_notebook().name, "Research notebook");
+        assert_eq!(library.sources()[0].name, "Imported");
+        library
+            .add_note("Migration", "Saved as version two.")
+            .unwrap();
+        drop(library);
+        assert_eq!(Notebook::open_at(&path).unwrap().notebook_count(), 1);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn saves_notes_and_prevents_deleting_the_last_notebook() {
+        let path = temp_file();
+        let mut library = Notebook::open_at(&path).unwrap();
+        library.add_note("Plan", "Review chapter two.").unwrap();
+        assert_eq!(library.notes()[0].title, "Plan");
+        assert!(library.delete_active_notebook().is_err());
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

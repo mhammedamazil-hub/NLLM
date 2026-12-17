@@ -4,7 +4,7 @@ Marginalia's product target is a **Rust-native app**, not a website: one Rust co
 
 ## Current migration status
 
-The native app now has a working local notebook MVP: paste and save source excerpts, reopen persisted sources, search them by question keywords, and view matched excerpts with source/chunk labels. Search runs locally and does not pretend to generate an AI answer. The existing Rust core powers text normalization, chunking, and retrieval. This is not yet full feature parity: file/PDF import, individual-source editing, notes, export/import, AI provider settings/streaming, and installable Android/iOS packages remain to migrate. The existing web source is transitional reference material, not the product direction.
+The native app now has a working local notebook MVP: create/switch/delete notebooks, paste and save source excerpts, add personal notes, reopen persisted data, search the active notebook by question keywords, and view matched excerpts with source/chunk labels. Search runs locally and does not pretend to generate an AI answer. The existing Rust core powers text normalization, chunking, and retrieval. This is not yet full feature parity: file/PDF import, individual-source editing, notes, export/import, AI provider settings/streaming, and installable Android/iOS packages remain to migrate. The existing web source is transitional reference material, not the product direction.
 
 ## Run the native app
 

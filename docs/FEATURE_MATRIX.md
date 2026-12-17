@@ -1,10 +1,32 @@
-# Notebook Studio — Feature Matrix (NotebookLM Parity)
+# Marginalia — Feature Parity Matrix
 
-Parity rows A/B/C/D define the acceptance scope for each feature against
-NotebookLM behavior. Row A = baseline (must), B = parity (should), C =
-enhancement (could), D = out of scope.
+This historical matrix describes the former browser app's NotebookLM-style
+features. It is **not** evidence of native parity. The current product is the
+Rust/Slint app in `apps/native`; the web app is retained only as a reference.
+
+Parity rows A/B/C/D define the requested scope: A = baseline (must), B =
+parity (should), C = enhancement (could), D = out of scope. Statuses below
+retain the old browser implementation's audit results; native status is tracked
+separately in the table that follows.
 
 Status legend: ✅ verified | ⚠️ partially verified | ⏳ not verified (browser-only) | ❌ not working
+
+## Current Rust-native port status
+
+| Area | Native status |
+|---|---|
+| Local persistence | ⚠️ Versioned JSON library with notebook create/switch/delete, sources and notes; bundle backup/import is not ported. |
+| Source intake | ⚠️ Paste text into the native editor; filesystem/PDF/HTML import and deduplication are not ported. |
+| Retrieval | ⚠️ Rust chunking/tokenization and cited local keyword matches; no FTS database or semantic embeddings. |
+| Chat and providers | ❌ No provider keys, encrypted vault, network calls, or generated chat responses. |
+| Notes and sessions | ⚠️ Personal note creation is ported; note editing/deletion and chat sessions are not. |
+| Artifacts and media | ❌ Mind maps, decks, study artifacts, audio/video players, and renderers are not ported. |
+| Import/export | ❌ Notebook Markdown and bundle import/export are not ported. |
+| Android | ⚠️ ARM64 debug APK workflow exists; physical Galaxy Tab A9 installation/runtime has not been verified. |
+| iOS | ❌ Rust target check only; no installable Xcode/iOS app. |
+
+The feature tables below are the reference backlog for closing that gap. A
+successful APK build does not mean feature parity is complete.
 
 ## A — Baseline (Must)
 
@@ -61,7 +83,7 @@ Status legend: ✅ verified | ⚠️ partially verified | ⏳ not verified (brow
 
 | # | Feature | Reason |
 |---|---------|--------|
-| D1 | Rust/native build | ADR-001: hosts blocked, wasm-only stack |
+| D1 | Rust/native build | **In scope and required**: the former ADR-001 browser-only constraint is superseded by the current user requirement. |
 | D2 | Cloud sync | Local-first by design; no server |
 | D3 | Multi-user collaboration | Single-user study tool |
 | D4 | Provider fallback | ADR-004: no silent fallback, explicit profile only |

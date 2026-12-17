@@ -10,50 +10,69 @@ export component MainWindow inherits Window {
     in-out property <string> source-name: "";
     in-out property <string> source-text: "";
     in-out property <string> source-list: "";
+    in-out property <string> active-notebook: "";
+    in-out property <string> notebook-list: "";
+    in-out property <string> new-notebook-name: "";
+    in-out property <string> note-title: "";
+    in-out property <string> note-text: "";
+    in-out property <string> note-list: "";
     in-out property <string> answer: "";
     in-out property <string> status: "Saved notebook data stays on this device.";
     callback ask-question();
     callback add-source();
-    callback clear-notebook();
+    callback clear-sources();
+    callback remove-last-source();
+    callback create-notebook();
+    callback next-notebook();
+    callback delete-notebook();
+    callback add-note();
 
     VerticalLayout {
-        padding: 22px;
-        spacing: 12px;
+        padding: 20px;
+        spacing: 9px;
 
         HorizontalLayout {
             Text {
                 text: "Marginalia";
                 color: #f0eee8;
-                font-size: 26px;
+                font-size: 25px;
                 font-weight: 700;
             }
             Rectangle { horizontal-stretch: 1; }
-            Button {
-                text: "Clear notebook";
-                clicked => { root.clear-notebook(); }
-            }
+            Button { text: "Next notebook"; clicked => { root.next-notebook(); } }
+            Button { text: "Delete notebook"; clicked => { root.delete-notebook(); } }
         }
 
         Text {
-            text: "A local research notebook";
+            text: root.active-notebook;
             color: #d6a94f;
-            font-size: 14px;
+            font-size: 18px;
+            font-weight: 600;
         }
-        Text {
-            text: "Save source excerpts, then search them with citations. This first native release searches locally and does not call an AI provider.";
-            color: #b3b4b2;
-            font-size: 13px;
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit {
+                text <=> root.new-notebook-name;
+                placeholder-text: "New notebook name";
+                horizontal-stretch: 1;
+            }
+            Button { text: "Create notebook"; clicked => { root.create-notebook(); } }
         }
+        Text { text: root.notebook-list; color: #888b8d; font-size: 11px; }
 
         Rectangle { height: 1px; background: #34363a; }
-        Text { text: "SAVED SOURCES"; color: #d6a94f; font-size: 12px; font-weight: 700; }
+        HorizontalLayout {
+            Text { text: "SOURCES"; color: #d6a94f; font-size: 12px; font-weight: 700; }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Remove last source"; clicked => { root.remove-last-source(); } }
+            Button { text: "Clear sources"; clicked => { root.clear-sources(); } }
+        }
         Text {
             text: root.source-list;
             color: #e0dfdc;
-            font-size: 13px;
+            font-size: 12px;
             vertical-stretch: 1;
         }
-
         HorizontalLayout {
             spacing: 8px;
             LineEdit {
@@ -65,8 +84,29 @@ export component MainWindow inherits Window {
         }
         TextEdit {
             text <=> root.source-text;
-            placeholder-text: "Paste a short excerpt or your notes here…";
-            height: 110px;
+            placeholder-text: "Paste a source excerpt or your notes here…";
+            height: 90px;
+        }
+
+        Rectangle { height: 1px; background: #34363a; }
+        HorizontalLayout {
+            Text { text: "PERSONAL NOTES"; color: #d6a94f; font-size: 12px; font-weight: 700; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: root.note-list; color: #888b8d; font-size: 11px; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit {
+                text <=> root.note-title;
+                placeholder-text: "Note title";
+                horizontal-stretch: 1;
+            }
+            Button { text: "Save note"; clicked => { root.add-note(); } }
+        }
+        TextEdit {
+            text <=> root.note-text;
+            placeholder-text: "Write a note for this notebook…";
+            height: 70px;
         }
 
         Rectangle { height: 1px; background: #34363a; }
@@ -84,9 +124,9 @@ export component MainWindow inherits Window {
         Text {
             text: root.answer;
             color: #f0eee8;
-            font-size: 13px;
+            font-size: 12px;
             vertical-stretch: 1;
         }
-        Text { text: root.status; color: #929491; font-size: 12px; }
+        Text { text: root.status; color: #929491; font-size: 11px; }
     }
 }

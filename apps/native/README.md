@@ -18,9 +18,10 @@ The UI and Rust activity have Android packaging configuration; iOS target compil
 
 ## Working features in this slice
 
-- Add source material by pasting a title and text excerpt; text is normalized and persisted as JSON on the local device.
-- Reopen the app and see the saved source list; clear the notebook and persist that change.
-- Search saved source chunks by question keywords and show matching excerpts with source/chunk labels. This is local retrieval, **not generated AI**.
-- Automated native tests cover save/reopen, cited search, irrelevant questions, and invalid input.
+- Create, switch between, and delete notebooks; data persists in a versioned local JSON file.
+- Paste source material, normalize it, remove the most recent source, or clear current-notebook sources.
+- Add personal notes to the active notebook.
+- Search current-notebook source chunks by question keywords and view matching excerpts with source/chunk labels. This is local retrieval, **not generated AI**.
+- Automated native tests cover save/reopen, notebook isolation, notes, cited search, irrelevant questions, and invalid input.
 
-This is a working local notebook MVP, not feature parity with the former browser reference. File picking/PDF import, editing/removal of individual sources, notes, export/import, provider settings and AI streaming are not wired into the native app yet.
+This is a working local notebook MVP, not feature parity with the former browser reference. File picking/PDF import, individual source editing, note editing/deletion, full-text database search, chat sessions, provider settings and AI streaming, study artifacts, and notebook import/export are not yet wired into the native app.
