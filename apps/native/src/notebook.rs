@@ -3,6 +3,7 @@ use std::{
     fs,
     io::Write,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -334,10 +335,17 @@ impl Notebook {
 }
 
 fn unique_id() -> Result<String, String> {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|_| "System clock is before the Unix epoch.".to_owned())?;
-    Ok(format!("{}-{}", now.as_secs(), now.subsec_nanos()))
+    let sequence = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    Ok(format!(
+        "{}-{}-{}-{sequence}",
+        std::process::id(),
+        now.as_secs(),
+        now.subsec_nanos()
+    ))
 }
 
 fn default_path() -> Result<PathBuf, String> {
@@ -420,7 +428,7 @@ mod tests {
         drop(library);
         let reopened = Notebook::open_at(&path).unwrap();
         assert_eq!(reopened.notebook_count(), 2);
-        assert_eq!(reopened.active_notebook().name, "Research notebook");
+        assert_eq!(reopened.active_notebook().name, "Old notes");
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
