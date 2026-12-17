@@ -60,10 +60,10 @@ jobs:
           sudo apt-get install -y libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xinput-dev libxcb-randr0-dev libxcb-xkb-dev libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-util-dev libxcb-keysyms1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
       - name: Format native Rust source
         run: cargo fmt --manifest-path apps/native/Cargo.toml -- --check
-      - name: Compile native shell and Slint UI
+      - name: Build native shell and Slint UI
         run: |
           set +e
-          cargo check --manifest-path apps/native/Cargo.toml 2>&1 | tee /tmp/native-build.log
+          cargo build --manifest-path apps/native/Cargo.toml 2>&1 | tee /tmp/native-build.log
           result=${PIPESTATUS[0]}
           if [ "$result" -ne 0 ]; then
             echo '### Native build diagnostics' >> "$GITHUB_STEP_SUMMARY"
@@ -76,13 +76,13 @@ jobs:
           exit "$result"
 
   native-windows:
-    name: Rust-native Windows build check
+    name: Rust-native Windows build
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Compile desktop shell
-        run: cargo check --manifest-path apps/native/Cargo.toml
+      - name: Build desktop shell
+        run: cargo build --manifest-path apps/native/Cargo.toml --release
 
   native-android:
     name: Rust-native Android target check
