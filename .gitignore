@@ -5,6 +5,9 @@ node_modules/
 .next/
 dist/
 **/target/
+**/.gradle/
+apps/native/android/app/build/
+apps/native/android/app/src/main/jniLibs/
 /public/marginalia_core.wasm
 *.tsbuildinfo
 

@@ -10,9 +10,11 @@ cargo run --manifest-path apps/native/Cargo.toml
 
 `marginalia-native` depends on the existing dependency-free `marginalia-core` crate. Linux GUI development requires the system libraries needed by Winit/Slint; Windows uses the native Windows toolchain.
 
-## Mobile status
+## Android APK for Galaxy Tab A9
 
-The app now has a Slint Android activity entry point and explicit Android/iOS Cargo backend features; the UI is designed to reflow for narrow screens. CI checks the Linux and Windows desktop builds plus Android and iOS Rust target compilation. Android Gradle/APK packaging, iOS Xcode project/signing, file pickers, lifecycle polish, and distribution are still not implemented. Target compilation is not proof that installable mobile apps are complete.
+The `galaxy-tab-a9-apk` CI job builds a debug-signed, `arm64-v8a` APK (`minSdk 26`) and uploads it as the `marginalia-galaxy-tab-a9-apk` workflow artifact for 30 days. Download `app-debug.apk` from the successful workflow run, allow installation from that source on the tablet, then open the APK to install. The debug certificate is for testing/sideloading, not Play Store release. The app stores its notebook in Android's private internal app directory.
+
+The UI and Rust activity have Android packaging configuration; iOS target compilation is checked separately. iOS Xcode project/signing and device verification remain unfinished.
 
 ## Working features in this slice
 

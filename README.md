@@ -20,7 +20,7 @@ Or build a release binary:
 cargo build --manifest-path apps/native/Cargo.toml --release
 ```
 
-The native interface is written in Slint (`apps/native/ui/main.slint`) and the application logic is Rust. CI compiles the Rust targets for Linux, Windows, Android, and iOS. Android/iOS installable packaging, SDK/signing integration, and device/simulator verification are still unfinished.
+The native interface is written in Slint (`apps/native/ui/main.slint`) and the application logic is Rust. CI builds Linux and Windows desktop binaries, checks Android/iOS Rust targets, and builds a debug-signed `arm64-v8a` Android APK for the Galaxy Tab A9. Download it from the `marginalia-galaxy-tab-a9-apk` artifact on a successful workflow run. iOS packaging/signing and device verification remain unfinished.
 
 ## Workspace and verification
 

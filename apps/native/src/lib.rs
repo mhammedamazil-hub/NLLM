@@ -26,7 +26,17 @@ fn source_summary(notebook: &Notebook) -> String {
 }
 
 fn main_window() -> Result<MainWindow, slint::PlatformError> {
-    let notebook = Notebook::open_default().expect("could not open local notebook storage");
+    main_window_at(None)
+}
+
+fn main_window_at(
+    data_file: Option<std::path::PathBuf>,
+) -> Result<MainWindow, slint::PlatformError> {
+    let notebook = match data_file {
+        Some(path) => Notebook::open_at(path),
+        None => Notebook::open_default(),
+    }
+    .expect("could not open local notebook storage");
     let notebook = Rc::new(RefCell::new(notebook));
     let window = MainWindow::new()?;
     window.set_source_list(source_summary(&notebook.borrow()).into());
@@ -104,8 +114,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 pub fn android_main(app: slint::android::AndroidApp) {
+    let data_file = app
+        .internal_data_path()
+        .expect("Android did not provide the app's private data directory")
+        .join("marginalia")
+        .join("notebook.json");
     slint::android::init(app).expect("failed to initialize Slint's Android backend");
-    main_window()
+    main_window_at(Some(data_file))
         .expect("failed to create Marginalia's Android window")
         .run()
         .expect("failed to run Marginalia on Android");
