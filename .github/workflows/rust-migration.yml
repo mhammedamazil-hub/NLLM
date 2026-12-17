@@ -153,7 +153,17 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
       - name: Build arm64 Rust shared library
-        run: cargo ndk -t arm64-v8a -o apps/native/android/app/src/main/jniLibs build --release --no-default-features --features android --manifest-path apps/native/Cargo.toml
+        shell: bash
+        run: |
+          set +e
+          cargo ndk -t arm64-v8a -o apps/native/android/app/src/main/jniLibs build --release --no-default-features --features android --manifest-path apps/native/Cargo.toml 2>&1 | tee "$RUNNER_TEMP/native-apk-build.log"
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 100 "$RUNNER_TEMP/native-apk-build.log" >> "$GITHUB_STEP_SUMMARY"
+            diagnostic=$(tail -n 60 "$RUNNER_TEMP/native-apk-build.log" | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=Android APK compile diagnostics::$diagnostic"
+          fi
+          exit "$result"
       - name: Assemble debug-signed APK
         run: gradle --no-daemon -p apps/native/android assembleDebug
       - name: Verify APK contents and checksum
