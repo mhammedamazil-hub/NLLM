@@ -420,7 +420,7 @@ mod tests {
         drop(library);
         let reopened = Notebook::open_at(&path).unwrap();
         assert_eq!(reopened.notebook_count(), 2);
-        assert_eq!(reopened.active_notebook().name, "Old notes");
+        assert_eq!(reopened.active_notebook().name, "Research notebook");
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
