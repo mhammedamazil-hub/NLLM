@@ -153,10 +153,11 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
       - name: Build arm64 Rust shared library
+        working-directory: apps/native
         shell: bash
         run: |
           set +e
-          cargo ndk -t arm64-v8a -o apps/native/android/app/src/main/jniLibs build --release --no-default-features --features android --manifest-path apps/native/Cargo.toml 2>&1 | tee "$RUNNER_TEMP/native-apk-build.log"
+          cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release --no-default-features --features android 2>&1 | tee "$RUNNER_TEMP/native-apk-build.log"
           result=${PIPESTATUS[0]}
           if [ "$result" -ne 0 ]; then
             tail -n 100 "$RUNNER_TEMP/native-apk-build.log" >> "$GITHUB_STEP_SUMMARY"
