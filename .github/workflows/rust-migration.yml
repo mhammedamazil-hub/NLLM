@@ -43,9 +43,29 @@ jobs:
       - name: Format check
         run: cargo fmt --manifest-path apps/native/Cargo.toml -- --check
       - name: Test local notebook behavior
-        run: cargo test --manifest-path apps/native/Cargo.toml --lib
+        shell: bash
+        run: |
+          set +e
+          cargo test --manifest-path apps/native/Cargo.toml --lib 2>&1 | tee /tmp/native-test.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 100 /tmp/native-test.log >> "$GITHUB_STEP_SUMMARY"
+            diagnostic=$(tail -n 60 /tmp/native-test.log | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=Native notebook test diagnostics::$diagnostic"
+          fi
+          exit "$result"
       - name: Build release binary
-        run: cargo build --manifest-path apps/native/Cargo.toml --release
+        shell: bash
+        run: |
+          set +e
+          cargo build --manifest-path apps/native/Cargo.toml --release 2>&1 | tee /tmp/native-build.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 100 /tmp/native-build.log >> "$GITHUB_STEP_SUMMARY"
+            diagnostic=$(tail -n 60 /tmp/native-build.log | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=Native build diagnostics::$diagnostic"
+          fi
+          exit "$result"
 
   native-windows:
     name: Windows native app build
@@ -54,7 +74,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Build release binary
-        run: cargo build --manifest-path apps/native/Cargo.toml --release
+        shell: bash
+        run: |
+          set +e
+          cargo build --manifest-path apps/native/Cargo.toml --release 2>&1 | tee "$RUNNER_TEMP/native-build.log"
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 100 "$RUNNER_TEMP/native-build.log" >> "$GITHUB_STEP_SUMMARY"
+            diagnostic=$(tail -n 60 "$RUNNER_TEMP/native-build.log" | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=Windows native build diagnostics::$diagnostic"
+          fi
+          exit "$result"
 
   native-android:
     name: Android native target check
@@ -65,7 +95,17 @@ jobs:
         with:
           target: aarch64-linux-android
       - name: Check Android library target
-        run: cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features android --target aarch64-linux-android
+        shell: bash
+        run: |
+          set +e
+          cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features android --target aarch64-linux-android 2>&1 | tee "$RUNNER_TEMP/native-android.log"
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 100 "$RUNNER_TEMP/native-android.log" >> "$GITHUB_STEP_SUMMARY"
+            diagnostic=$(tail -n 60 "$RUNNER_TEMP/native-android.log" | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=Android target diagnostics::$diagnostic"
+          fi
+          exit "$result"
 
   native-ios:
     name: iOS native target check
@@ -76,4 +116,14 @@ jobs:
         with:
           target: aarch64-apple-ios
       - name: Check iOS library target
-        run: cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features ios --target aarch64-apple-ios
+        shell: bash
+        run: |
+          set +e
+          cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features ios --target aarch64-apple-ios 2>&1 | tee "$RUNNER_TEMP/native-ios.log"
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 100 "$RUNNER_TEMP/native-ios.log" >> "$GITHUB_STEP_SUMMARY"
+            diagnostic=$(tail -n 60 "$RUNNER_TEMP/native-ios.log" | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=iOS target diagnostics::$diagnostic"
+          fi
+          exit "$result"
