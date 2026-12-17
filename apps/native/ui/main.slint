@@ -2,119 +2,65 @@ import { Button, LineEdit } from "std-widgets.slint";
 
 export component MainWindow inherits Window {
     title: "Marginalia";
-    width: 1180px;
-    height: 760px;
-    min-width: 360px;
-    min-height: 420px;
+    width: 900px;
+    height: 640px;
     background: #111315;
 
     in-out property <string> question: "";
     in-out property <string> status: "Your notes stay on this device.";
     callback submit-question();
 
-    HorizontalLayout {
-        spacing: 0px;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 18px;
 
-        Rectangle {
-            visible: root.width >= 720px;
-            width: 228px;
-            background: #191b1e;
-            border-width: 1px;
-            border-color: #292b2e;
+        HorizontalLayout {
+            Text {
+                text: "Marginalia";
+                color: #f0eee8;
+                font-size: 24px;
+                font-weight: 700;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "New notebook"; }
+            Button { text: "Add source"; }
+        }
 
-            VerticalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 22px;
-                padding-bottom: 22px;
-                spacing: 18px;
+        Rectangle { height: 1px; background: #34363a; }
 
-                HorizontalLayout {
-                    alignment: center;
-                    spacing: 10px;
-                    Rectangle {
-                        width: 34px;
-                        height: 34px;
-                        border-radius: 10px;
-                        background: #d6a94f;
-                        Text { text: "M"; color: #171717; font-size: 19px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
-                    }
-                    Text { text: "Marginalia"; color: #f0eee8; font-size: 20px; font-weight: 650; vertical-alignment: center; }
-                }
+        Text {
+            text: "Research notebook";
+            color: #d6a94f;
+            font-size: 13px;
+        }
+        Text {
+            text: "A quieter place to think.";
+            color: #f0eee8;
+            font-size: 32px;
+            font-weight: 600;
+        }
+        Text {
+            text: "Add notes and sources, then explore them together.";
+            color: #9b9b98;
+            font-size: 15px;
+        }
 
-                Button { text: "+  New notebook"; }
-                Text { text: "LIBRARY"; color: #7f8184; font-size: 10px; letter-spacing: 1.4px; }
-                Rectangle {
-                    height: 42px;
-                    border-radius: 8px;
-                    background: #242528;
-                    HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 10px;
-                        Text { text: "▤"; color: #d6a94f; vertical-alignment: center; }
-                        Text { text: "Research notebook"; color: #e5e2db; vertical-alignment: center; }
-                    }
-                }
-                Text { text: "Add sources to build your library"; color: #77797c; font-size: 12px; wrap: word-wrap; }
-                Rectangle { vertical-stretch: 1; background: transparent; }
-                Button { text: "Settings"; }
-                Text { text: "Native Rust app · local-first"; color: #77797c; font-size: 11px; }
+        Rectangle { height: 16px; }
+
+        HorizontalLayout {
+            LineEdit {
+                text <=> root.question;
+                placeholder-text: "Ask about your notes…";
+                accepted => { root.submit-question(); }
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: "Ask";
+                clicked => { root.submit-question(); }
             }
         }
 
-        VerticalLayout {
-            padding-left: root.width < 720px ? 18px : 40px;
-            padding-right: root.width < 720px ? 18px : 40px;
-            padding-top: 28px;
-            padding-bottom: 28px;
-            spacing: 22px;
-
-            HorizontalLayout {
-                Text { text: "Research notebook"; color: #f0eee8; font-size: 24px; font-weight: 600; vertical-alignment: center; }
-                Rectangle { horizontal-stretch: 1; background: transparent; }
-                Button { text: "Add source"; }
-                Button { text: "•••"; }
-            }
-
-            Rectangle { height: 1px; background: #292b2e; }
-
-            VerticalLayout {
-                vertical-stretch: 1;
-                alignment: center;
-                spacing: 12px;
-                Rectangle { vertical-stretch: 1; background: transparent; }
-                Text { text: "A quieter place to think."; color: #d6a94f; font-size: 14px; horizontal-alignment: center; }
-                Text { text: "Start with a question"; color: #f0eee8; font-size: 32px; font-weight: 600; horizontal-alignment: center; }
-                Text { text: "Add notes and sources, then explore them together."; color: #9b9b98; font-size: 15px; horizontal-alignment: center; }
-                Rectangle { height: 16px; background: transparent; }
-                Rectangle {
-                    max-width: 680px;
-                    height: 66px;
-                    border-radius: 14px;
-                    background: #1b1d20;
-                    border-width: 1px;
-                    border-color: #34363a;
-                    HorizontalLayout {
-                        padding: 10px;
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 10px;
-                        LineEdit {
-                            text <=> root.question;
-                            placeholder-text: "Ask about your notes…";
-                            accepted => { root.submit-question(); }
-                            horizontal-stretch: 1;
-                        }
-                        Button {
-                            text: "Ask  →";
-                            clicked => { root.submit-question(); }
-                        }
-                    }
-                }
-                Text { text: root.status; color: #85878a; font-size: 12px; horizontal-alignment: center; }
-                Rectangle { vertical-stretch: 1; background: transparent; }
-            }
-        }
+        Text { text: root.status; color: #85878a; font-size: 12px; }
+        Rectangle { vertical-stretch: 1; }
     }
 }

@@ -70,9 +70,8 @@ jobs:
             echo '```text' >> "$GITHUB_STEP_SUMMARY"
             cat /tmp/native-build.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E '^error|^  -->|^ -->|^   -->|^note:' /tmp/native-build.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+            diagnostic=$(tail -n 40 /tmp/native-build.log | tr '\n' ' ' | cut -c1-9000)
+            echo "::error title=Native build diagnostics::$diagnostic"
           fi
           exit "$result"
 
