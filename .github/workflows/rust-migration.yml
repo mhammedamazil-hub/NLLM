@@ -57,7 +57,7 @@ jobs:
       - name: Install Linux window-system development libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xinput-dev libxcb-randr0-dev libxcb-xkb-dev libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-util-dev libxcb-keysyms1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
+          sudo apt-get install -y libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xinput-dev libxcb-randr0-dev libxcb-xkb-dev libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-util-dev libxcb-keysyms1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
       - name: Format native Rust source
         run: cargo fmt --manifest-path apps/native/Cargo.toml -- --check
       - name: Compile native shell and Slint UI
