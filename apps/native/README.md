@@ -12,7 +12,7 @@ cargo run --manifest-path apps/native/Cargo.toml
 
 ## Mobile status
 
-The interface is designed to reflow for narrow screens, but Android/iOS build, signing, lifecycle, file-picker, and distribution configuration is not implemented yet. Do not treat a successful desktop build as proof that mobile packaging is complete. Add and verify platform-specific targets and packaging in dedicated CI jobs as those ports are implemented.
+The app now has a Slint Android activity entry point and explicit Android/iOS Cargo backend features; the UI is designed to reflow for narrow screens. CI checks the Linux and Windows desktop builds plus Android and iOS Rust target compilation. Android Gradle/APK packaging, iOS Xcode project/signing, file pickers, lifecycle polish, and distribution are still not implemented. Target compilation is not proof that installable mobile apps are complete.
 
 ## Current feature boundary
 

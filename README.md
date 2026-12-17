@@ -20,7 +20,7 @@ Or build a release binary:
 cargo build --manifest-path apps/native/Cargo.toml --release
 ```
 
-The native interface is written in Slint (`apps/native/ui/main.slint`) and the application logic is Rust. Android/iOS builds additionally require their platform SDKs, signing setup, and target-specific packaging; those build pipelines have not been added yet.
+The native interface is written in Slint (`apps/native/ui/main.slint`) and the application logic is Rust. CI compiles the Rust targets for Linux, Windows, Android, and iOS. Android/iOS installable packaging, SDK/signing integration, and device/simulator verification are still unfinished.
 
 ## Workspace and verification
 

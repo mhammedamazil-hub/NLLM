@@ -75,6 +75,37 @@ jobs:
           fi
           exit "$result"
 
+  native-windows:
+    name: Rust-native Windows build check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile desktop shell
+        run: cargo check --manifest-path apps/native/Cargo.toml
+
+  native-android:
+    name: Rust-native Android target check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: aarch64-linux-android
+      - name: Check Android library target
+        run: cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features android --target aarch64-linux-android
+
+  native-ios:
+    name: Rust-native iOS target check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: aarch64-apple-ios
+      - name: Check iOS library target
+        run: cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features ios --target aarch64-apple-ios
+
   marginalia-web:
     name: Legacy browser reference regression checks
     runs-on: ubuntu-latest
