@@ -1,10 +1,10 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
-import { linkifyCitations } from "@/lib/ai/context";
+import { linkifyCitationsRust } from "@/lib/ai/rust-core";
 import type { Citation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,18 @@ interface MarkdownProps {
  * otherwise they render struck-through as "unverified" so nothing is faked.
  */
 function MarkdownInner({ content, citations, onCitationClick, className }: MarkdownProps) {
-  const source = useMemo(() => (citations ? linkifyCitations(content) : content), [content, citations]);
+  const [linked, setLinked] = useState<{ content: string; result: string } | null>(null);
+  useEffect(() => {
+    if (!citations) return;
+    let active = true;
+    void linkifyCitationsRust(content).then((result) => {
+      if (active) setLinked({ content, result });
+    }).catch((error: unknown) => {
+      console.error("Rust citation renderer failed", error);
+    });
+    return () => { active = false; };
+  }, [content, citations]);
+  const source = citations ? (linked?.content === content ? linked.result : content) : content;
   const byLabel = useMemo(() => new Map((citations ?? []).map((c) => [c.label, c])), [citations]);
 
   const components = useMemo<Components>(

@@ -1,8 +1,13 @@
 # Rust migration
 
-This is the first incremental Rust slice for the imported Marginalia study app.
-`marginalia-core` ports its dependency-free source chunking, tokenization, and
-budgeted retrieval selection from `src/lib/ai/context.ts`.
+Marginalia is being migrated toward a Rust-native Android, iOS, Linux, and
+Windows app—not a website. `apps/native` is the Slint/Rust native UI shell;
+`marginalia-core` ports extracted-text normalization, source chunking,
+tokenization, budgeted retrieval, source/citation construction, chat and
+artifact prompt assembly, and citation Markdown transforms into Rust/WASM for
+the transitional browser reference.
+An integration test invokes the original TypeScript module under Node's built-in
+type stripping and compares shared golden vectors against Rust.
 
 ## Verify
 
@@ -19,10 +24,19 @@ binaries are committed or installed system-wide.
 
 ## Status and boundary
 
-This is **not yet a Rust-only app** and is not wired into the browser runtime.
-The migration starts with the pure grounding core; subsequent slices need a
-WASM boundary for browser use and behavior-equivalence tests before replacing
-the TypeScript implementation. React/Next UI, IndexedDB, PDF parsing, WebGL,
-Web Audio, provider streaming, and export/rendering still remain in TypeScript
-and browser APIs. Keep the TypeScript implementation until a tested Rust/WASM
-replacement is built and cut over.
+The WASM boundary is live: source normalization, chunk construction,
+relevance selection, chat and artifact prompt assembly, and citation-link
+rendering execute in Rust. Chat, artifact, build-space, audio, and lesson
+context selection also uses Rust. The module is built into
+`public/marginalia_core.wasm` by `npm run dev` and `npm run build`; those
+commands require Rust plus the `wasm32-unknown-unknown` target. The TypeScript
+implementations remain as parity references where they are still needed by
+existing tests, while Rust/TypeScript golden tests and a real WASM runtime test
+protect the cutover.
+
+This migration is **not complete yet**. The native Slint shell does not yet
+replace the full React/Next experience, and its local persistence, source
+import, AI provider streaming, generated artifacts, and native packaging are
+not implemented. The browser reference still contains those behaviors in
+TypeScript and browser APIs. Port and verify each feature in the native app;
+do not describe the shell as a finished multiplatform replacement.

@@ -12,7 +12,8 @@
 
 import { create } from "zustand";
 import { getDb } from "./db";
-import { buildChatPrompt, buildChunks, chunksToCitations, formatContext, selectChunks } from "./ai/context";
+import { buildChatPrompt } from "./ai/context";
+import { buildArtifactPromptRust, buildChunksRust, normalizeTextRust, renderContextRust, selectChunksRust } from "./ai/rust-core";
 import { ARTIFACT_SYSTEM_PROMPT, LIVE_INSTRUCTIONS, LIVE_KINDS, getSpec, jsonLines, parseAudioSegments, parseLessonSteps, toSegment, toStep } from "./ai/artifacts";
 import { extractLabCode, labSystemPrompt } from "./lab";
 import { describeError, requireProvider, streamEventsOf } from "./ai/registry";
@@ -51,7 +52,7 @@ import type {
   AiTask,
 } from "./types";
 import { DEFAULT_PREFS } from "./types";
-import { normalizeText, uid } from "./utils";
+import { uid } from "./utils";
 
 export type MobileTab = "sources" | "chat" | "studio" | "notes";
 export type CenterTab = "chat" | "studio" | "notes";
@@ -661,7 +662,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     async addPastedText(name, text) {
       const notebookId = get().activeNotebookId;
       if (!notebookId) return;
-      const clean = normalizeText(text);
+      const clean = await normalizeTextRust(text);
       const source = createSource(notebookId, name.trim() || "Pasted text", "text");
       await persistSource(source);
       void processSource(source, async () => {
@@ -758,7 +759,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         const prefs = state.prefs;
         const texts = await loadTexts(state.sources);
         const activeSources = state.sources.filter((s) => s.status === "ready" && s.enabled);
-        const built = buildChatPrompt({
+        const built = await buildChatPrompt({
           question,
           history: state.messages,
           sources: activeSources,
@@ -931,20 +932,17 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         const activeSources = state.sources.filter((s) => s.status === "ready" && s.enabled);
         if (!activeSources.length) throw new AIError("unknown", "Add at least one ready source before generating artifacts.");
         const texts = await loadTexts(activeSources);
-        const chunks = buildChunks(activeSources, texts);
-        const selected = selectChunks(chunks, `${notebook.title} ${notebook.description} ${spec.title}`, state.prefs.contextChars);
-        const citations = chunksToCitations(selected);
-        const context = formatContext(selected, activeSources);
+        const chunks = await buildChunksRust(activeSources, texts);
+        const selected = await selectChunksRust(chunks, `${notebook.title} ${notebook.description} ${spec.title}`, state.prefs.contextChars);
+        const { citations, context } = await renderContextRust(selected, activeSources);
         const maxTokens = spec.json ? 8192 : 4096;
-        const buildTurns = (tight: boolean): ChatTurn[] => [
-          { role: "system", content: `${ARTIFACT_SYSTEM_PROMPT}${role}\n\n${context}` },
-          {
-            role: "user",
-            content: `Notebook: "${notebook.title}". ${LIVE_INSTRUCTIONS[kind] ?? spec.instruction}${
-              tight ? " Keep it tight: fewer items and shorter text than usual — a previous attempt was cut off by the output limit." : ""
-            }`,
-          },
-        ];
+        const buildTurns = (tight: boolean): Promise<ChatTurn[]> => buildArtifactPromptRust(
+          `${ARTIFACT_SYSTEM_PROMPT}${role}`,
+          context,
+          `Notebook: "${notebook.title}". ${LIVE_INSTRUCTIONS[kind] ?? spec.instruction}${
+            tight ? " Keep it tight: fewer items and shorter text than usual — a previous attempt was cut off by the output limit." : ""
+          }`,
+        );
 
         const now0 = Date.now();
         const artTitle = `${spec.title} · ${new Date(now0).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
@@ -986,7 +984,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
             }
           });
           try {
-            for await (const ev of resilientEvents(provider, config, buildTurns(false), { maxOutputTokens: 8192, temperature: state.prefs.temperature })) {
+            for await (const ev of resilientEvents(provider, config, await buildTurns(false), { maxOutputTokens: 8192, temperature: state.prefs.temperature })) {
               if (ev.type === "text") {
                 raw += ev.text;
                 parser.push(ev.text);
@@ -1021,7 +1019,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         let data: ArtifactData | undefined;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            const collected = await collectAll(provider, config, buildTurns(attempt > 0), {
+            const collected = await collectAll(provider, config, await buildTurns(attempt > 0), {
               json: spec.json, jsonSchema: spec.schema, maxOutputTokens: maxTokens,
               temperature: state.prefs.temperature,
             });
@@ -1183,9 +1181,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         const { provider, config, role } = resolveAi("spaces");
         const activeSources = state.sources.filter((s) => s.status === "ready" && s.enabled);
         const texts = await loadTexts(activeSources);
-        const chunks = buildChunks(activeSources, texts);
-        const selected = selectChunks(chunks, task, Math.min(state.prefs.contextChars, 60_000));
-        const context = activeSources.length ? formatContext(selected, activeSources) : "No sources attached.";
+        const chunks = await buildChunksRust(activeSources, texts);
+        const selected = await selectChunksRust(chunks, task, Math.min(state.prefs.contextChars, 60_000));
+        const context = activeSources.length
+          ? (await renderContextRust(selected, activeSources)).context
+          : "No sources attached.";
         const current = get().spaces.find((x) => x.id === id)!;
         const cur = current.versions[current.current];
         const lang = current.template === "python" ? "python" : "html";
@@ -1259,12 +1259,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         try {
           const activeSources = get().sources.filter((s) => s.status === "ready" && s.enabled);
           const texts = await loadTexts(activeSources);
-          const selected = selectChunks(buildChunks(activeSources, texts), question, Math.min(state.prefs.contextChars, 60_000));
+          const selected = await selectChunksRust(await buildChunksRust(activeSources, texts), question, Math.min(state.prefs.contextChars, 60_000));
           const known = new Set(local.current.citations.map((c) => c.label));
-          const extra = chunksToCitations(selected).filter((c) => !known.has(c.label));
+          const rendered = await renderContextRust(selected, activeSources);
+          const extra = rendered.citations.filter((c) => !known.has(c.label));
           if (extra.length) mutateArtifact(artifactId, local, (a) => ({ ...a, citations: [...a.citations, ...extra] }));
           const turns: ChatTurn[] = [
-            { role: "system", content: `${ARTIFACT_SYSTEM_PROMPT}${ai.role}\n\n${formatContext(selected, activeSources)}` },
+            { role: "system", content: `${ARTIFACT_SYSTEM_PROMPT}${ai.role}\n\n${rendered.context}` },
             { role: "user", content: `You are continuing a LIVE two-host ${debate ? "debate" : "discussion"}. Recent transcript:\n${transcript || "(start)"}\n\nThe listener just interrupted and asked: "${question}"\n\nReply with 2-4 short spoken turns alternating "A" and "B": address the listener directly, answer from the excerpts with citation labels like [S1-2]${debate ? ", each host keeping their debate position" : ""}, then hand back to the discussion. If the sources don't cover it, say so honestly. Keep the FIRST turn to one short sentence so it can be spoken immediately. Output format: JSON Lines — one JSON object per line, no array, no code fences: {"speaker":"A","text":"…"}` },
           ];
           let expect: "A" | "B" = "B";
@@ -1322,9 +1323,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         try {
           const activeSources = get().sources.filter((s) => s.status === "ready" && s.enabled);
           const texts = await loadTexts(activeSources);
-          const selected = selectChunks(buildChunks(activeSources, texts), question, Math.min(state.prefs.contextChars, 60_000));
+          const selected = await selectChunksRust(await buildChunksRust(activeSources, texts), question, Math.min(state.prefs.contextChars, 60_000));
+          const rendered = await renderContextRust(selected, activeSources);
           const turns: ChatTurn[] = [
-            { role: "system", content: `${ARTIFACT_SYSTEM_PROMPT}${ai.role}\n\n${formatContext(selected, activeSources)}` },
+            { role: "system", content: `${ARTIFACT_SYSTEM_PROMPT}${ai.role}\n\n${rendered.context}` },
             { role: "user", content: `You are a teacher giving a LIVE blackboard lesson titled "${lessonTitle}". Recent board:\n${recent}\n\nA student raises their hand and asks: "${question}"\nAnswer in 1-2 board steps. "board" = 1-4 short lines (max 28 chars, plain letters/digits/basic punctuation); "say" = 1-3 spoken sentences grounded in the excerpts. Output format: JSON Lines — one JSON object per line, no array, no code fences: {"board":["…"],"say":"…"}` },
           ];
           let raw = "";

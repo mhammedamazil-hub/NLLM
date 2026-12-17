@@ -1,40 +1,33 @@
 # Marginalia
 
-A local-first Next.js research workspace. Notebook data and provider configuration live in IndexedDB; AI requests go directly from the browser to the provider configured by the user. Existing notebook records remain compatible with this update.
+Marginalia's product target is a **Rust-native app**, not a website: one Rust codebase and native UI for Linux, Windows, Android, and iOS. The new native app is under `apps/native`; reusable, platform-independent behavior lives in `rust/marginalia-core`.
 
-## Run
+## Current migration status
 
-- `npm install`
-- `npm run dev` — development server on port 3000
-- `npm run build` — production build
-- `npm run start` — serve that production build
+The native shell is the first porting slice. It provides a native window and notebook-oriented layout, and calls the Rust core for text normalization. It does **not** yet include the full existing feature set, persistence, provider requests, or mobile packaging. Those are the next migration milestones; the existing Next.js source is transitional reference material, not the product direction.
 
-The provided platform starts the preview automatically and probes `/api/health`. The existing Next.js/Drizzle/PostgreSQL project scaffold is retained; research data is not copied to the database.
+## Run the native app
 
-## Configure AI
+Install Rust and the platform's native build prerequisites, then run:
 
-Open **Settings → AI provider**, enter your own key, choose a model and save. Test connection makes an actual provider request and requires answer text to succeed. The key is not included in workspace exports. Browser-side storage is not server-grade secret protection.
+```sh
+cargo run --manifest-path apps/native/Cargo.toml
+```
 
-Gemini artifacts use complete JSON-schema-constrained generation, while chat streams via SSE. Other existing compatible providers retain their browser-request adapters.
+Or build a release binary:
 
-## Optical material
+```sh
+cargo build --manifest-path apps/native/Cargo.toml --release
+```
 
-The default palette is **Midnight & gold**. **Settings → Appearance → Amber light** makes the refracting bands especially visible. Shader material is composited inside each element with one shared GPU context. Motion follows the system preference; disabling effects uses an explicitly labelled CSS fallback. No proprietary reference pack is included.
+The native interface is written in Slint (`apps/native/ui/main.slint`) and the application logic is Rust. Android/iOS builds additionally require their platform SDKs, signing setup, and target-specific packaging; those build pipelines have not been added yet.
 
-## Audit and tests
+## Workspace and verification
 
-Read **AUDIT.md** for the reproduced stream bug, renderer architecture, verification evidence and limitations.
+```sh
+cargo fmt --manifest-path rust/marginalia-core/Cargo.toml -- --check
+cargo test --manifest-path rust/marginalia-core/Cargo.toml --all-targets
+cargo clippy --manifest-path rust/marginalia-core/Cargo.toml --all-targets -- -D warnings
+```
 
-- `npx tsx --test tests/*.test.ts`
-- `npx playwright install chromium --with-deps`
-- Start the app, then `npx playwright test` (or `BASE_URL=https://your-preview npx playwright test`).
-- `npx eslint src tests playwright.config.ts scripts`
-- `npx next typegen`
-- `npm exec tsc -- --noEmit --pretty false`
-- `npm run build`
-
-Tests use clearly identified provider fixtures. They do not require, embed or claim to test a live private API key.
-
-## Limitations
-
-No cloud synchronization. Browser site-data deletion removes local notebooks; export regularly. Scanned PDFs need external OCR. URL imports depend on CORS; the optional reader proxy is disclosed in Settings. Audio overviews use browser voices, which vary by device and can be cloud-backed. WebGL refraction samples the app's environment, not arbitrary DOM content. Model output can be wrong even when citations resolve.
+The old browser app and its tests are retained temporarily as a behavior reference while features are ported. They are not required to run the native shell. `npm run web:dev` is only for inspecting that legacy reference; the default `npm run dev` command launches the native app.

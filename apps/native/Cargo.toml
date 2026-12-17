@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "marginalia-native"
+version = "0.1.0"
+edition = "2024"
+description = "Rust-native Marginalia app for desktop and mobile"
+license = "MIT"
+
+[dependencies]
+marginalia-core = { path = "../../rust/marginalia-core" }
+slint = { version = "1.13", default-features = false, features = ["std", "backend-winit", "renderer-software"] }
+
+[build-dependencies]
+slint-build = "1.13"

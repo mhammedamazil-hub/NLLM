@@ -5,7 +5,7 @@
  * target site (subject to that site's CORS policy).
  */
 import type { SourceType } from "../types";
-import { normalizeText } from "../utils";
+import { normalizeTextRust } from "../ai/rust-core.ts";
 
 export interface ParsedDocument {
   text: string;
@@ -82,7 +82,7 @@ export async function parsePdf(file: File, onProgress?: (done: number, total: nu
   } finally {
     await task.destroy();
   }
-  const text = normalizeText(parts.join("\n\n"));
+  const text = await normalizeTextRust(parts.join("\n\n"));
   if (!text)
     throw new Error("No extractable text found. This PDF is probably scanned images; OCR is not available in the browser build.");
   return { text, meta: { pages: numPages, mime: "application/pdf", sizeBytes: file.size } };
@@ -90,7 +90,7 @@ export async function parsePdf(file: File, onProgress?: (done: number, total: nu
 
 export async function parseTextFile(file: File): Promise<ParsedDocument> {
   const raw = await file.text();
-  const text = normalizeText(raw);
+  const text = await normalizeTextRust(raw);
   if (!text) throw new Error("The file is empty.");
   return { text: text.slice(0, MAX_TEXT_CHARS), meta: { mime: file.type || "text/plain", sizeBytes: file.size } };
 }
@@ -104,7 +104,7 @@ export async function parseFile(file: File, onProgress?: (done: number, total: n
 }
 
 /** Convert an HTML document into readable text, preferring the main article body. */
-export function htmlToText(html: string, url?: string): { text: string; title?: string } {
+export async function htmlToText(html: string, url?: string): Promise<{ text: string; title?: string }> {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const title = doc.querySelector("title")?.textContent?.trim() || undefined;
   doc.querySelectorAll("script,style,noscript,svg,canvas,iframe,nav,footer,header,aside,form,button,template").forEach((n) =>
@@ -125,7 +125,7 @@ export function htmlToText(html: string, url?: string): { text: string; title?: 
     const level = Number(el.tagName[1]);
     el.insertAdjacentText("afterbegin", `${"#".repeat(level)} `);
   });
-  let text = normalizeText(root.textContent ?? "");
+  let text = await normalizeTextRust(root.textContent ?? "");
   if (url && title) text = `# ${title}\n\n${text}`;
   return { text, title };
 }
@@ -167,11 +167,11 @@ export async function parseUrl(input: string, opts: { allowReaderProxy: boolean 
     }
     const body = await res.text();
     if (/text\/html|application\/xhtml/.test(mime) || /^\s*<(!doctype|html)/i.test(body)) {
-      const { text, title } = htmlToText(body, url.href);
+      const { text, title } = await htmlToText(body, url.href);
       if (text.length < 80) throw new Error("The page contained almost no readable text (it may be rendered by JavaScript).");
       return { text: text.slice(0, MAX_TEXT_CHARS), meta: { url: url.href, mime: "text/html", title } };
     }
-    const text = normalizeText(body);
+    const text = await normalizeTextRust(body);
     if (!text) throw new Error("The response was empty.");
     return { text: text.slice(0, MAX_TEXT_CHARS), meta: { url: url.href, mime: mime || "text/plain" } };
   };

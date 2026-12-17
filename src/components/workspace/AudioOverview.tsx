@@ -18,7 +18,7 @@
 import { Download, Hand, Loader2, Mic, MicOff, Pause, Play, Radio, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "@/components/ui/Markdown";
-import { stripCitations } from "@/lib/ai/context";
+import { stripCitationsRust } from "@/lib/ai/rust-core";
 import { useWorkspace } from "@/lib/store";
 import type { AudioSegment, Citation } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ interface Recognition {
 
 const RATES = [0.9, 1, 1.1, 1.25];
 const speech = () => (typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null);
-const stripForSpeech = (t: string) => stripCitations(t).replace(/[*_`#>]/g, "").replace(/\[(.*?)\]\(.*?\)/g, "$1").trim();
+const stripForSpeech = (t: string) => t.replace(/[*_`#>]/g, "").replace(/\[(.*?)\]\(.*?\)/g, "$1").trim();
 const recognitionCtor = (): (new () => Recognition) | undefined => {
   if (typeof window === "undefined") return undefined;
   const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
@@ -110,8 +110,8 @@ export function AudioOverview({ artifactId, citations, onCite, title, debate, on
     if (waitingRef.current !== v) { waitingRef.current = v; setWaiting(v); }
   };
 
-  const speakRef = useRef<(start: number, run: number) => void>(() => {});
-  const speakFrom = useCallback((start: number, run: number) => {
+  const speakRef = useRef<(start: number, run: number) => void | Promise<void>>(() => {});
+  const speakFrom = useCallback(async (start: number, run: number) => {
     if (!synth || run !== runId.current) return;
     const st = useWorkspace.getState();
     const art = st.artifacts.find((a) => a.id === artifactId);
@@ -138,7 +138,9 @@ export function AudioOverview({ artifactId, citations, onCite, title, debate, on
     }
     try {
       const { a, b, rate: r, list } = voiceRef.current;
-      const utter = new SpeechSynthesisUtterance(stripForSpeech(seg.text));
+      const cleanText = await stripCitationsRust(seg.text);
+      if (run !== runId.current) return;
+      const utter = new SpeechSynthesisUtterance(stripForSpeech(cleanText));
       utter.rate = r;
       const voice = list.find((v) => v.voiceURI === (seg.speaker === "A" ? a : b));
       if (voice) utter.voice = voice;
@@ -258,8 +260,11 @@ export function AudioOverview({ artifactId, citations, onCite, title, debate, on
     : playing ? `Line ${Math.min(index + 1, segments.length)} of ${segments.length}${generating ? "+" : ""}`
     : index >= segments.length && segments.length ? "Finished" : index > 0 ? `Paused at line ${index + 1}` : `${segments.length} lines${generating ? " so far" : ""}`;
 
-  const downloadScript = () => {
-    const md = `# ${title}\n\n${segments.map((s) => `**${s.speaker === "You" ? "You" : `Host ${s.speaker}`}:** ${stripCitations(s.text)}`).join("\n\n")}\n`;
+  const downloadScript = async () => {
+    const lines = await Promise.all(segments.map(async (s) =>
+      `**${s.speaker === "You" ? "You" : `Host ${s.speaker}`}:** ${await stripCitationsRust(s.text)}`,
+    ));
+    const md = `# ${title}\n\n${lines.join("\n\n")}\n`;
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
     const a = document.createElement("a");
     a.href = url;

@@ -6,6 +6,7 @@
  */
 import type { Citation, Message, Source } from "../types";
 import type { ChatTurn } from "./types";
+import { buildChatPromptRust } from "./rust-core.ts";
 
 export interface Chunk {
   sourceId: string;
@@ -162,7 +163,7 @@ export interface BuiltPrompt {
 }
 
 /** Assemble the full prompt for a chat question. */
-export function buildChatPrompt(args: {
+export async function buildChatPrompt(args: {
   question: string;
   history: Message[];
   sources: Source[];
@@ -171,33 +172,8 @@ export function buildChatPrompt(args: {
   notebookTitle: string;
   notebookDescription?: string;
   maxHistory?: number;
-}): BuiltPrompt {
-  const { question, history, sources, texts, budget, notebookTitle, notebookDescription } = args;
-  const chunks = buildChunks(sources, texts);
-  const recent = history.slice(-(args.maxHistory ?? 8)).filter((m) => !m.error && m.content.trim());
-  const queryText = [question, ...recent.slice(-2).map((m) => m.content)].join("\n");
-  const selected = selectChunks(chunks, queryText, budget);
-  const context = sources.length ? formatContext(selected, sources) : "";
-
-  const system = [
-    CHAT_SYSTEM_PROMPT,
-    `Notebook: "${notebookTitle}"${notebookDescription ? ` — ${notebookDescription}` : ""}.`,
-    context
-      ? `${selected.length < chunks.length ? `Note: ${selected.length} of ${chunks.length} excerpts were selected for relevance; some material may be missing.\n\n` : ""}${context}`
-      : "No sources are attached to this notebook yet.",
-  ].join("\n\n");
-
-  const turns: ChatTurn[] = [{ role: "system", content: system }];
-  for (const m of recent) turns.push({ role: m.role, content: m.content });
-  turns.push({ role: "user", content: question });
-
-  return {
-    turns,
-    citations: chunksToCitations(selected),
-    chunksSent: selected.length,
-    chunksTotal: chunks.length,
-    charsSent: selected.reduce((n, c) => n + c.text.length, 0),
-  };
+}): Promise<BuiltPrompt> {
+  return buildChatPromptRust(args);
 }
 
 export const CITATION_RE = /\[(S\d+(?:-\d+)?)\]/g;

@@ -2,8 +2,10 @@
 node_modules/
 
 # Build output
+.next/
 dist/
 **/target/
+/public/marginalia_core.wasm
 *.tsbuildinfo
 
 # Test cache

@@ -1,10 +1,13 @@
 {
-  "name": "nextjs-postgresql-template",
+  "name": "marginalia-native-workspace",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "cargo run --manifest-path apps/native/Cargo.toml",
+    "build": "cargo build --manifest-path apps/native/Cargo.toml --release",
+    "start": "cargo run --manifest-path apps/native/Cargo.toml --release",
+    "web:dev": "npm run build:wasm && next dev",
+    "web:build": "npm run build:wasm && next build",
+    "build:wasm": "cargo build --manifest-path rust/marginalia-core/Cargo.toml --target wasm32-unknown-unknown --release && cp rust/marginalia-core/target/wasm32-unknown-unknown/release/marginalia_core.wasm public/marginalia_core.wasm",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

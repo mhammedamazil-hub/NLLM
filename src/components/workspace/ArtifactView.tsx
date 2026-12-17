@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "@/components/ui/Markdown";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { getSpec } from "@/lib/ai/artifacts";
-import { stripCitations } from "@/lib/ai/context";
+import { stripCitationsRust } from "@/lib/ai/rust-core";
 import { useWorkspace } from "@/lib/store";
 import type { Artifact, Citation, Flashcard, MindMapNode, QuizQuestion } from "@/lib/types";
 import { cn, copyToClipboard, debounce, truncate } from "@/lib/utils";
@@ -28,8 +28,17 @@ export function ArtifactView({ artifactId, onBack }: { artifactId: string; onBac
   const setMobileTab = useWorkspace((s) => s.setMobileTab);
   const [confirm, setConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [exportText, setExportText] = useState<{ artifact: Artifact; content: string } | null>(null);
   const { ref: fsRef, isFull, focus: fsFocus, toggle: toggleFs } = useFullscreen<HTMLDivElement>();
   const live = useWorkspace((s) => !!s.liveTail[artifactId] || !!s.liveInsert[artifactId]);
+  useEffect(() => {
+    if (!artifact) return;
+    let active = true;
+    void artifactToMarkdown(artifact).then((content) => {
+      if (active) setExportText({ artifact, content });
+    }).catch((error: unknown) => console.error("Rust citation cleanup failed", error));
+    return () => { active = false; };
+  }, [artifact]);
 
   if (!artifact) {
     return (
@@ -43,7 +52,8 @@ export function ArtifactView({ artifactId, onBack }: { artifactId: string; onBac
   }
 
   const spec = getSpec(artifact.kind);
-  const asMarkdown = artifactToMarkdown(artifact);
+  const exportReady = exportText?.artifact === artifact;
+  const asMarkdown = exportReady ? exportText.content : "";
   const openCite = (c: Citation) => openViewer(c.sourceId, c.chunkIndex);
 
   return (
@@ -63,6 +73,7 @@ export function ArtifactView({ artifactId, onBack }: { artifactId: string; onBac
           className="icon-btn"
           title="Copy as Markdown"
           aria-label="Copy as Markdown"
+          disabled={!exportReady}
           onClick={async () => {
             if (await copyToClipboard(asMarkdown)) {
               setCopied(true);
@@ -77,6 +88,7 @@ export function ArtifactView({ artifactId, onBack }: { artifactId: string; onBac
           className="icon-btn"
           title="Save as note"
           aria-label="Save as note"
+          disabled={!exportReady}
           onClick={() => createNote({ title: artifact.title, content: asMarkdown, sourceIds: Array.from(new Set(artifact.citations.map((c) => c.sourceId))) })}
         >
           <StickyNote size={16} />
@@ -389,10 +401,10 @@ function mindMapToMarkdown(node: MindMapNode, depth = 0): string {
   return [line, ...(node.children ?? []).map((c) => mindMapToMarkdown(c, depth + 1))].join("\n");
 }
 
-export function artifactToMarkdown(a: Artifact): string {
+export async function artifactToMarkdown(a: Artifact): Promise<string> {
   switch (a.data.kind) {
     case "markdown":
-      return `# ${a.title}\n\n${stripCitations(a.data.markdown)}`;
+      return `# ${a.title}\n\n${await stripCitationsRust(a.data.markdown)}`;
     case "flashcards":
       return `# ${a.title}\n\n${a.data.cards.map((c, i) => `**${i + 1}. ${c.front}**\n\n${c.back}`).join("\n\n")}`;
     case "quiz":
@@ -404,8 +416,12 @@ export function artifactToMarkdown(a: Artifact): string {
         .join("\n\n")}`;
     case "mindmap":
       return `# ${a.title}\n\n${mindMapToMarkdown(a.data.root)}`;
-    case "audio":
-      return `# ${a.title}\n\n${a.data.segments.map((s) => `**${s.speaker === "You" ? "You" : `Host ${s.speaker}`}:** ${stripCitations(s.text)}`).join("\n\n")}`;
+    case "audio": {
+      const segments = await Promise.all(a.data.segments.map(async (s) =>
+        `**${s.speaker === "You" ? "You" : `Host ${s.speaker}`}:** ${await stripCitationsRust(s.text)}`,
+      ));
+      return `# ${a.title}\n\n${segments.join("\n\n")}`;
+    }
     case "slides":
       return `# ${a.title}\n\n${a.data.slides.map((s, i) => `## ${i + 1}. ${s.title}\n${s.bullets.map((b) => `- ${b}`).join("\n")}${s.notes ? `\n\n> ${s.notes}` : ""}`).join("\n\n")}`;
     case "lesson":

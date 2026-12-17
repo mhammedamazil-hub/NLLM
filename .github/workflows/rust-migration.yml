@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -45,8 +48,23 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  native-shell:
+    name: Rust-native desktop shell
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux window-system development libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xinput-dev libxcb-randr0-dev libxcb-xkb-dev libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-util-dev libxcb-keysyms1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
+      - name: Format native Rust source
+        run: cargo fmt --manifest-path apps/native/Cargo.toml -- --check
+      - name: Compile native shell and Slint UI
+        run: cargo check --manifest-path apps/native/Cargo.toml
+
   marginalia-web:
-    name: Imported study app checks
+    name: Legacy browser reference regression checks
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -56,11 +74,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: wasm32-unknown-unknown
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Type check
         run: npm run typecheck
+      - name: Build Rust/WASM core
+        run: npm run build:wasm
       - name: Unit tests
         run: npx tsx --test tests/*.test.ts
-      - name: Production build
-        run: npm run build
+      - name: Legacy browser reference production build
+        run: npm run web:build
