@@ -1,22 +1,96 @@
+mod notebook;
+
+use notebook::Notebook;
+use std::{cell::RefCell, rc::Rc};
+
 slint::include_modules!();
 
-fn main_window() -> Result<MainWindow, slint::PlatformError> {
-    let window = MainWindow::new()?;
-    let weak_window = window.as_weak();
+fn source_summary(notebook: &Notebook) -> String {
+    if notebook.sources().is_empty() {
+        return "No sources saved yet. Add a short excerpt below to get started.".into();
+    }
+    notebook
+        .sources()
+        .iter()
+        .enumerate()
+        .map(|(index, source)| {
+            format!(
+                "{}. {} · {} characters",
+                index + 1,
+                source.name,
+                source.text.chars().count()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
 
-    window.on_submit_question(move || {
+fn main_window() -> Result<MainWindow, slint::PlatformError> {
+    let notebook = Notebook::open_default().expect("could not open local notebook storage");
+    let notebook = Rc::new(RefCell::new(notebook));
+    let window = MainWindow::new()?;
+    window.set_source_list(source_summary(&notebook.borrow()).into());
+
+    let weak_window = window.as_weak();
+    let add_notebook = Rc::clone(&notebook);
+    window.on_add_source(move || {
         let Some(window) = weak_window.upgrade() else {
             return;
         };
-        let question = marginalia_core::normalize_text(&window.get_question());
-        if question.is_empty() {
-            window.set_status("Type a question first.".into());
-            return;
+        let result = {
+            add_notebook
+                .borrow_mut()
+                .add_source(&window.get_source_name(), &window.get_source_text())
+        };
+        match result {
+            Ok(()) => {
+                window.set_source_name("".into());
+                window.set_source_text("".into());
+                window.set_source_list(source_summary(&add_notebook.borrow()).into());
+                window.set_status("Source saved on this device.".into());
+            }
+            Err(error) => window.set_status(error.into()),
         }
-        window.set_question(slint::SharedString::default());
-        window.set_status(
-            "Native shell ready. Local storage and provider streaming are next to migrate.".into(),
-        );
+    });
+
+    let weak_window = window.as_weak();
+    let ask_notebook = Rc::clone(&notebook);
+    window.on_ask_question(move || {
+        let Some(window) = weak_window.upgrade() else {
+            return;
+        };
+        match ask_notebook
+            .borrow()
+            .answer_from_sources(&window.get_question())
+        {
+            Ok(answer) => {
+                window.set_answer(answer.into());
+                window.set_status(
+                    "Local source search complete. No network request was made.".into(),
+                );
+            }
+            Err(error) => {
+                window.set_answer("".into());
+                window.set_status(error.into());
+            }
+        }
+    });
+
+    let weak_window = window.as_weak();
+    let clear_notebook = Rc::clone(&notebook);
+    window.on_clear_notebook(move || {
+        let Some(window) = weak_window.upgrade() else {
+            return;
+        };
+        let result = clear_notebook.borrow_mut().clear();
+        match result {
+            Ok(()) => {
+                window.set_source_list(source_summary(&clear_notebook.borrow()).into());
+                window.set_answer("".into());
+                window.set_status("Notebook cleared.".into());
+            }
+            Err(error) => window.set_status(error.into()),
+        }
     });
 
     Ok(window)

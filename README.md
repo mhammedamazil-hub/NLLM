@@ -4,7 +4,7 @@ Marginalia's product target is a **Rust-native app**, not a website: one Rust co
 
 ## Current migration status
 
-The native shell is the first porting slice. It provides a native window and notebook-oriented layout, and calls the Rust core for text normalization. It does **not** yet include the full existing feature set, persistence, provider requests, or mobile packaging. Those are the next migration milestones; the existing Next.js source is transitional reference material, not the product direction.
+The native app now has a working local notebook MVP: paste and save source excerpts, reopen persisted sources, search them by question keywords, and view matched excerpts with source/chunk labels. Search runs locally and does not pretend to generate an AI answer. The existing Rust core powers text normalization, chunking, and retrieval. This is not yet full feature parity: file/PDF import, individual-source editing, notes, export/import, AI provider settings/streaming, and installable Android/iOS packages remain to migrate. The existing web source is transitional reference material, not the product direction.
 
 ## Run the native app
 
@@ -30,4 +30,4 @@ cargo test --manifest-path rust/marginalia-core/Cargo.toml --all-targets
 cargo clippy --manifest-path rust/marginalia-core/Cargo.toml --all-targets -- -D warnings
 ```
 
-The old browser app and its tests are retained temporarily as a behavior reference while features are ported. They are not required to run the native shell. `npm run web:dev` is only for inspecting that legacy reference; the default `npm run dev` command launches the native app.
+The former browser source remains in the repository only as a temporary behavior reference while features are ported. The project no longer deploys it as a website; it is not required to build or run the native app.

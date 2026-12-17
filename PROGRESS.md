@@ -1,6 +1,8 @@
-# Notebook Studio — Progress Tracker
+# Marginalia — Migration Progress
 
-## Audit Results (2026-11-11)
+> **Current product direction (2026-12):** Rust-native applications for Linux, Windows, Android and iOS. The website/PWA build and GitHub Pages deployment are no longer product deliverables. The native app currently implements a local notebook MVP (saved pasted sources, persistence, keyword retrieval and source labels). Provider streaming, document file import, full notebook CRUD and mobile app packaging are still pending. Historical browser-feature notes below describe the former reference app, not completed native functionality.
+
+## Former browser reference audit (2026-11-11)
 
 ### Verification Summary
 - Unit tests: 43/43 PASS

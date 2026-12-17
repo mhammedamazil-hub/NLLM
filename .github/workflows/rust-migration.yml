@@ -1,4 +1,4 @@
-name: Rust migration checks
+name: Rust-native app checks
 
 on:
   push:
@@ -14,78 +14,50 @@ permissions:
 
 jobs:
   rust-core:
-    name: Rust core tests
+    name: Rust core tests and lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - name: Format check
         run: cargo fmt --manifest-path rust/marginalia-core/Cargo.toml -- --check
-      - name: Test
+      - name: Test core
         run: cargo test --manifest-path rust/marginalia-core/Cargo.toml --all-targets
-      - name: Lint
+      - name: Lint core
         run: cargo clippy --manifest-path rust/marginalia-core/Cargo.toml --all-targets -- -D warnings
 
-  notebook-studio:
-    name: Existing Vite app regression checks
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
-      - run: npm run build
-
-  native-shell:
-    name: Rust-native desktop shell
+  native-linux:
+    name: Linux native app build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install Linux window-system development libraries
+        with:
+          components: rustfmt
+      - name: Install Slint Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xinput-dev libxcb-randr0-dev libxcb-xkb-dev libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-util-dev libxcb-keysyms1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
-      - name: Format native Rust source
+      - name: Format check
         run: cargo fmt --manifest-path apps/native/Cargo.toml -- --check
-      - name: Build native shell and Slint UI
-        run: |
-          set +e
-          cargo build --manifest-path apps/native/Cargo.toml 2>&1 | tee /tmp/native-build.log
-          result=${PIPESTATUS[0]}
-          if [ "$result" -ne 0 ]; then
-            echo '### Native build diagnostics' >> "$GITHUB_STEP_SUMMARY"
-            echo '```text' >> "$GITHUB_STEP_SUMMARY"
-            cat /tmp/native-build.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            diagnostic=$(tail -n 40 /tmp/native-build.log | tr '\n' ' ' | cut -c1-9000)
-            echo "::error title=Native build diagnostics::$diagnostic"
-          fi
-          exit "$result"
+      - name: Test local notebook behavior
+        run: cargo test --manifest-path apps/native/Cargo.toml --lib
+      - name: Build release binary
+        run: cargo build --manifest-path apps/native/Cargo.toml --release
 
   native-windows:
-    name: Rust-native Windows build
+    name: Windows native app build
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build desktop shell
+      - name: Build release binary
         run: cargo build --manifest-path apps/native/Cargo.toml --release
 
   native-android:
-    name: Rust-native Android target check
+    name: Android native target check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +68,7 @@ jobs:
         run: cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features android --target aarch64-linux-android
 
   native-ios:
-    name: Rust-native iOS target check
+    name: iOS native target check
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -105,28 +77,3 @@ jobs:
           target: aarch64-apple-ios
       - name: Check iOS library target
         run: cargo check --manifest-path apps/native/Cargo.toml --lib --no-default-features --features ios --target aarch64-apple-ios
-
-  marginalia-web:
-    name: Legacy browser reference regression checks
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          target: wasm32-unknown-unknown
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Type check
-        run: npm run typecheck
-      - name: Build Rust/WASM core
-        run: npm run build:wasm
-      - name: Unit tests
-        run: npx tsx --test tests/*.test.ts
-      - name: Legacy browser reference production build
-        run: npm run web:build
