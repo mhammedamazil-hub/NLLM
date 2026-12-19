@@ -1,0 +1,51 @@
+name: Marginalia Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marginalia-rust
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: marginalia-rust
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Compile and sign ARM64 debug APK
+        run: |
+          sdkmanager 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0'
+          export PATH="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin:$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          export CC_aarch64_linux_android=aarch64-linux-android26-clang AR_aarch64_linux_android=llvm-ar
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android26-clang
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384'
+          cargo rustc --release --locked --lib --crate-type cdylib --target aarch64-linux-android
+          mkdir -p lib/arm64-v8a
+          llvm-strip -o lib/arm64-v8a/libmarginalia.so target/aarch64-linux-android/release/libmarginalia.so
+          aapt2 link -o base.apk -I "$ANDROID_HOME/platforms/android-35/android.jar" --manifest AndroidManifest.xml
+          zip -q base.apk lib/arm64-v8a/libmarginalia.so
+          zipalign -f 4 base.apk aligned.apk
+          keytool -genkeypair -keystore debug.jks -storepass android -keypass android -alias debug -keyalg RSA -validity 3650 -dname 'CN=Android Debug'
+          apksigner sign --ks debug.jks --ks-pass pass:android --out marginalia.apk aligned.apk
+          apksigner verify marginalia.apk
+          aapt2 dump badging marginalia.apk | head -n 5
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marginalia-android-debug
+          path: marginalia-rust/marginalia.apk
+          if-no-files-found: error
