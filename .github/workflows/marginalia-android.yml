@@ -48,6 +48,17 @@ jobs:
           aapt2 dump badging marginalia.apk | head -n 5
           sleep 2
 
+      - name: Report failure details
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f build.log ]; then
+            { echo "== grep =="; grep -nE 'error|Error|warning: unused|panicked|not found|No such|failed' build.log | head -n 40; echo "== tail =="; tail -n 60 build.log; } > report.txt
+            python3 -c "import sys,urllib.parse; t=open('report.txt',errors='replace').read()[-3800:]; print('::error title=Build details::'+t.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
+          else
+            echo "::error title=Build details::no build.log produced"
+          fi
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
