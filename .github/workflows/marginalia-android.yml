@@ -25,7 +25,9 @@ jobs:
           workspaces: marginalia-rust
 
       - name: Compile and sign ARM64 debug APK
+        shell: bash -eo pipefail {0}
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0'
@@ -44,6 +46,15 @@ jobs:
           apksigner sign --ks debug.jks --ks-pass pass:android --out marginalia.apk aligned.apk
           apksigner verify marginalia.apk
           aapt2 dump badging marginalia.apk | head -n 5
+          sleep 2
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marginalia-android-build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
