@@ -28,10 +28,12 @@ jobs:
         shell: bash -eo pipefail {0}
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0'
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*bin/sdkmanager' -type f | head -n 1)"
+          echo "SDKMANAGER=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0'
           export PATH="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin:$ANDROID_HOME/build-tools/35.0.0:$PATH"
           export CC_aarch64_linux_android=aarch64-linux-android26-clang AR_aarch64_linux_android=llvm-ar
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android26-clang
@@ -52,8 +54,8 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          if [ -f build.log ]; then
-            { echo "== grep =="; grep -nE 'error|Error|warning: unused|panicked|not found|No such|failed' build.log | head -n 40; echo "== tail =="; tail -n 60 build.log; } > report.txt
+          if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
+            { echo "== grep =="; grep -nE 'error|Error|warning: unused|panicked|not found|No such|failed' "$GITHUB_WORKSPACE/build.log" | head -n 40; echo "== tail =="; tail -n 60 "$GITHUB_WORKSPACE/build.log"; } > report.txt
             python3 -c "import sys,urllib.parse; t=open('report.txt',errors='replace').read()[-3800:]; print('::error title=Build details::'+t.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
           else
             echo "::error title=Build details::no build.log produced"
